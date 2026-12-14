@@ -1,0 +1,1 @@
+python -O script.py will run python without assert statements

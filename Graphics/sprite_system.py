@@ -1,2 +1,2 @@
 
-class SpriteSystem
+class SpriteSystem:

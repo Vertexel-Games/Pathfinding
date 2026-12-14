@@ -1,10 +1,6 @@
-from dataclasses import dataclass
 from Entity.entity import Entity
 
-@dataclass
-class Simulation():
-    """Dataclass that describes data for a simulation."""
 
-    actors:dict[str,Entity]
-    tilemap:list[ObjectData]
-    renderLayers:dict[int,str]
+class Simulation:
+    """A scene that contains objects, the world, and a reference to simulation data."""
+    actors: dict[str, Entity]

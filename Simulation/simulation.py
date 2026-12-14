@@ -6,4 +6,5 @@ class Simulation():
     """Dataclass that describes data for a simulation."""
 
     actors:dict[str,Entity]
-    tilemap:list[]
+    tilemap:list[ObjectData]
+    renderLayers:dict[int,str]

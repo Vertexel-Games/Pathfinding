@@ -10,17 +10,18 @@ Wanted to experiment with `tkinter`, `pymunk` maybe, a little `manim`, `sympy`,
 
 Basic idea:
 
-2D space represented in `Scenes`, `Scenes` have customizable
+2D space represented in `Simulations`, `Simulations` have customizable
 gravity and tilemaps.
 
 `Actors` exist in scenes, and get customizable information about the world,
 customizable gravity, names, sprite animations, etc.
 
-`Scenes` can have success conditions, fail conditions, or go on infinitely
+`Simulations` can have success conditions, fail conditions, or go on infinitely
 
-`Scenes` get their data from `Simulation` dataclasses
+`Simulations` get their data from `SimulationData` dataclasses
 
-Also I don't plan to just have integer based static `Scenes`, `Scenes` will have gravity and more customization,
+Also I don't plan to just have integer based static `Simulations`, `Simulations` will have gravity and more
+customization,
 allowing for actual physics
 
 The main goal of the project is pathfinding, that includes static pathfinding and dynamic pathfinding. Dynamic
@@ -49,7 +50,7 @@ There are also some required features:
   run. The user needs to be able to embed `Renders` of varying sizes. These `Renders` will provide a modular view of the
   `Simulation`, and must be natively included in the package as a tkinter component(Not necessarily a tkinter widget,
   but a reusable, detatched, self-sufficient UI component class. This class will be injected into tk roots).
-- `Async Scenes`: It would be terrible if `Scenes` blocked the main thread. They have to be asynchronous.
+- `Async Scenes`: It would be terrible if `Simulations` blocked the main thread. They have to be asynchronous.
 - `IO-in, IO-out`: Must be file-friendly AND python-friendly. This means a `Scene` must output results either over time
   or when finished, as either a file, a python object, or BOTH. In addition, `Simulations`(data) must be out-of-the-box
   constructable from files.

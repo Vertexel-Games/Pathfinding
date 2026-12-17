@@ -8,11 +8,12 @@ class SimulationState:
     will be created as if it is the first simulation state."""
 
     _tick: int
-    _actors: dict[str, Entity]
+    _actors: list[Entity]
     _objects: list[Object]
+
     _data: SimulationData | None = None
 
-    def __init__(self, tick: int, actors: dict[str, Entity], objects: list[Object],
+    def __init__(self, tick: int, actors: list[Entity], objects: list[Object],
                  data: SimulationData | None = None):
         if data:
             # we're using first simulation mode, create everything from data automatically
@@ -27,3 +28,12 @@ class SimulationState:
             self._tick = tick
             self._actors = actors
             self._objects = objects
+
+    def get_tick(self) -> int:
+        return self._tick
+
+    def get_actors(self) -> list[Entity]:
+        return self._actors
+
+    def get_objects(self) -> list[Object]:
+        return self._objects

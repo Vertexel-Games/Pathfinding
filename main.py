@@ -1,7 +1,26 @@
 # this file is really for testing because the project is built more as a package
+import threading
+
+from Entity.entity import DefaultEntity
 from Simulation.simulation import Simulation
 from Simulation.simulation_data import SimulationData
+from Simulation.simulation_state import SimulationState
 
-s = Simulation(SimulationData(dict(), [], 240, dict()))
+sim_data = SimulationData(
+    "Default Data", [DefaultEntity("default")], [], 240, {0: "default_layer"}
+)
 
-s.forever()
+
+def print_state(state: SimulationState) -> None:
+    print(state.get_tick())
+
+
+s = Simulation(sim_data, out=print_state)
+
+s.run()
+
+t = threading.Thread(target=s.forever, daemon=True)
+t.start()
+
+while True:
+    pass

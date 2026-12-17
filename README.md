@@ -50,11 +50,13 @@ There are also some required features:
   run. The user needs to be able to embed `Renders` of varying sizes. These `Renders` will provide a modular view of the
   `Simulation`, and must be natively included in the package as a tkinter component(Not necessarily a tkinter widget,
   but a reusable, detatched, self-sufficient UI component class. This class will be injected into tk roots).
-- `Async Scenes`: It would be terrible if `Simulations` blocked the main thread. They have to be asynchronous.
-- `IO-in, IO-out`: Must be file-friendly AND python-friendly. This means a `Scene` must output results either over time
+- `Async Simulations`: It would be terrible if `Simulations` blocked the main thread. They have to be asynchronous.
+- `IO-in, IO-out`: Must be file-friendly AND python-friendly. This means a `Simulation` must output results either over
+  time
   or when finished, as either a file, a python object, or BOTH. In addition, `Simulations`(data) must be out-of-the-box
   constructable from files.
-    - Compatible in/out files must include `JSON`, `XML`, `YAML`, `TOML`, and `CSV`
+    - Compatible in/out files must include `JSON` and `CSV`. `TOML`, `YAML`, and `CSV` are just too complicated, offer
+      little benefit in exchange for dev time, and would just be all around problematic to implement.
 
 ## Plan
 
@@ -63,32 +65,41 @@ Three layers:
 Simulation: ***ASYNCHRONOUS***, this just gets imported into your project, runs out of the box.
 
 ```python
+
 import json
 import pathfinding
 import threading
 import time
+import threading
 
-# 240 ticks per second
-sim_data = pathfinding.Simulation.simulation_data.SimulationData(tps=240, actors=[...], output="out.json")
+from Entity.entity import DefaultEntity
+from Simulation.simulation import Simulation
+from Simulation.simulation_data import SimulationData
+from Simulation.simulation_state import SimulationState
 
-# start simulation on background to not block tkinter thread
-thread = threading.Thread(pathfinding.Simulation.simulation.Simulation(sim_data.run)
+# define the name, actors, objects, tps, and layers in our simulation via
+# SimulationData
+sim_data = SimulationData(
+    "Default Data", [DefaultEntity("default")], [], 240, {0: "default_layer"}
+)
 
-# tkinter not required, simulation can run without it for pure data
-# without real time interaction or configuration
 
-# continuously print file contents as they stream
-# (this example in question will probably cause a race condition, where file is written to
-# and read from at the same time, just ignore it for now and assume everything works perfectly)
+# this is our output function we pass to simulation in order to
+# stream out simulation state
+def print_state(state: SimulationState) -> None:
+    print(state.get_tick())
+
+
+s = Simulation(sim_data, out=print_state)
+
+s.run()
+
+t = threading.Thread(target=s.forever, daemon=True)
+t.start()
+
 while True:
-    time.sleep(1)
+    pass
 
-    file: str
-
-    with open("out.json", "r") as f:
-        file = json.loads(f)
-
-    print(file)
 ```
 
 ---

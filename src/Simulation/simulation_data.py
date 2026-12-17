@@ -12,13 +12,34 @@ class SimulationData:
     name: str
 
     # functional portion
-    actors: dict[str, Entity]
+    actors: list[Entity]
     objects: list[Object]
     ticks_per_second: int
 
     # in what order do sprites with this layer render in
     renderLayers: dict[int, str]
 
-    def is_valid(self) -> bool:
+    def is_valid(self, state) -> bool:
         """Checks all layers, objects and actors referenced in a SimulationState. if the state references layers, actors or objects
         not defined in this data, an error is raised."""
+        from Simulation.simulation_state import SimulationState
+
+        if isinstance(state, SimulationState):
+
+            acts = state.get_actors()
+
+            for actor in acts:
+
+                for i in self.actors:
+                    if actor.get_name() != i.get_name():
+                        return False
+
+                    break
+
+            return True
+
+        else:
+            raise ValueError(f"is_valid check for SimulationData: "
+                             f"{self.name}: expected object of type "
+                             f"{SimulationState.__name__}, got "
+                             f"{type(state).__name__} instead")

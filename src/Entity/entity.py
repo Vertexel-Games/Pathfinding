@@ -12,6 +12,12 @@ class Entity(ABC):
     # injected dynamically, cannot be CSV saved, relative only to this entity
     _injection_variables: dict[str, object]
 
+    # relative to this entity only, contains special environment variables the entity has decided it wants to save to csv.
+    _environment_variables_int: dict[str, int]
+    _environment_variables_str: dict[str, str]
+    _environment_variables_bool: dict[str, bool]
+    _environment_variables_float: dict[str, float]
+
     def __init__(self, name: str):
         # all entities are active by default
         self._active = True

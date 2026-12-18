@@ -12,10 +12,10 @@ from src.Entity.entity import Entity
 
 class Simulation:
     """
+
     A scene that contains objects, the world, and a reference to simulation data.
 
     API:
-
 
     """
 
@@ -135,13 +135,124 @@ class Simulation:
         # because CSV files are flat KeyValuePairs basically, NO nesting allowed
         # but they're great for data science and stuff
         # CSV won't allow us to save injection variables because they're dynamic and everything will break catastrohpically
-        # we can, however, use our Static Variables and Predefined Variables provided they are flat
+        # we can, however, use our Predefined Variables provided they are flat
+
+        # there is, however, an issue
+        # csv was made for totally flat lists
+        # but our Entity classes and Object classes are technically
+        # nested data structures of themselves
+        # we'll have multiple of these in each simulation
+        # so how do we fix it?
+        # folders. We generate a Simulation folder,
+        # and at root level, we put simulation.csv,
+        # which contains predefined variables, each row being represented by a tick,
+        # in a root 'Simulation_{day}_{month}_{year}_{hour}-{minute}' Folder,
+        # and we make nested child folders, one for each child:
+        #
+        # └── Simulation/
+        #    ├── simulation.csv
+        #    ├── Entities/
+        #    │   ├── Entity_Paul/
+        #    │   │   └── data.csv
+        #    │   ├── Entity_Default/
+        #    │   │   └── data.csv
+        #    │   └── Entity_test/
+        #    │       └── data.csv
+        #    └── Objects/
+        #        ├── Box_1/
+        #        │   └── data.csv
+        #        ├── Sphere_2/
+        #        │   └── data.csv
+        #        └── Gate_3/
+        #            └── data.csv
+
+        # this approach results in obvious tradeoffs. The benefit is that CSV is easier
+        # to read, process, and analyze, especially from a data analysis standpoint.
+        # the downside is that not only will this process take FOREVER to generate the potential millions
+        # of files for these objects and entities, but the simulation will track EVERY tick.
+        # even with only a few entities and objects, the actual size of the fully generated root folder
+        # could easily reach the gigabytes. Let's do the math:
+
+        # I'm running a simulation with 10 Entities and 10 Objects.
+        # I run the simulation at 240 TPS for 10 minutes.
+        # That's:
+        # 240(ticks) * 60(seconds) * 10(minutes) = 144,000 Ticks
+        # Now, let's say each one of these ticks = ~16 bytes of data.
+        # Remember, EVERY Entity and Object has to document their variables
+        # for all 144,000 ticks.
+        # Well, that's 144,000(ticks) * 20(Entities + Objects) which is:
+        # 2,880,000 ticks in total, spread throughout 20 files. ok, well not bad, until we introduce the bytes.
+        # 16(bytes) * 2,880,000(ticks) = 46,080,000 bytes.
+        # 46,080,000 bytes = 46 MEGABYTES.
+        # This might seem like nothing, but I assure you it is SOMETHING. there WILL be scenarios in which we have up to
+        # 100 Entities + objects. That's:
+        # (2,880,000 * 5)(ticks) * 16(bytes) = 230,400,000(bytes) = 230 MEGABYTES.
+        # for TEN MINUTES. just TEN MINUTES.
+        #
+        # In all fairness, anyone using 240 TPS should expect severe file size, and 230 MB is more than enough for modern computers.
+        # but still, what happens when we have 200 Entities, 400 Entities, 800 Entities- and while that may seem unrealistic, I assure you it isn't,
+        # I can envision scenarios like that. And that's JUST assuming each tick row is 16 bytes, which i think will prove to be very inaccurate.
+        # The point is: we need a way to optimize.
+        #
+        # Introduce Entity Markers. The user will now be able to mark certain objects and entities
+        # using my embedded enum. Markers might include LDM(1/4 ticks saved as the TPS), Irrelevant(save nothing), Special(process this file first),
+        # ForgetVariables(ignore the Entity/Object's environment variables), RenderOnly(only renders the sprite of this entity/object, nothing else. has no
+        # behavior at all.), etc.
+        #
+        # This will massively cut down the file size for Entities and Objects, and I mean MASSIVELY.
+        # If I generate a randomized 1000x1000(1,000,000) maze, with at LEAST 2000 path(walkable) tiles, and one player,
+        # I have a total of 1,000,001 living things in my scene, and i'm only actually interacting with <8000 of them(walls next to paths need behavior
+        # too), I have ~999,992,001 COMPLETELY IRRELEVANT things in my scene, that don't need to save ANY ticks, let alone even tick() at ALL. it just clogs
+        # the foreach, and makes the simulation run WAY slower than it should. I can just mark my other maze tiles as Irrelevant and ForgetVariables,
+        # and now i'm basically just putting an image on screen. NO processing.
+
+        # the ONLY flaw with this system is i am NOT streaming ANYTHING. actually freak that, there's NO CHANCE IN HECK
+        # i'm figuring out how to WRITE PARTIAL CSV TO HUNDREDS OF FILES IN DEEPLY NESTED DIRECTORIES, I'm good on that.
+        # I don't even know who is using this who would NEED THAT. if you need that specifically that badly, you need to go to NASA
+        # AND ASK FOR A DATA ANALYSIS ENGINE, or just BOOT UP UNREAL ENGINE. This is NOT the right tool for you.
+
+        # Summary:
+
+        # JSON
+        # ----
+        # Pros:
+        # Supports polymorphism and OOP completely
+        # Easy to load back(one json.load()) call for a single file
+        # One small file
+        # ----
+        # Cons:
+        # Literally unreadable
+        # Prone to serialization bugs
+        # Literally impossible to use easily, you must use a script and analyze it from code, there's no way to just put JSON into Excel
+
+        # CSV
+        # ----
+        # Pros:
+        # Easy to read
+        # Simple, no bugs
+        # Data science oriented, easy to drag and drop anywhere and analyze
+        # ----
+        # Cons:
+        # Can generate EXTEMELY large folders depending on how many required(missing Irrelevant marker) Entities or Objects you have in your simulations
+        # Must be flat, discourages deeper analysis on some ideas, enables potentially janky custom string-based solutions
+        # Small bugs during the generation process could be fatal and ruin the whole generation if I'm not careful, people could be waiting hours for their simulation to finish
+        # WILL take an EXTREMELY long time to generate the files depending on, again, the amount of required entities and objects.
+
+        # JSON saves:
+        # Everything
+
+        # CSV saves:
+        # Primitive datatypes
+        # Flat variables
+
+        # ok
+        # that was a lot of typing
+        # time for implementation
+
+        # gen root folder -> gen sub-folders splitting Entity/Object -> gen sub-sub folders for each individual -> make file and write contents
 
     def _write_partial_json(self) -> None:
         """Appends the current state to json."""
-
-    def _write_partial_csv(self) -> None:
-        """Appends the current state to csv."""
 
     def _invoke_custom_dump_function(self) -> None:
         if self._dump_custom_func is not None:
@@ -166,8 +277,8 @@ class Simulation:
 
         if self._file_output_format == SimulationOutputFormatter.JSON:
             self._write_partial_json()
-        elif self._file_output_format == SimulationOutputFormatter.CSV:
-            self._write_partial_csv()
+        else:
+            print("Streaming is only supported by JSON formatting at the moment.")
 
     def _dump(self) -> None:
         """Dumps all data at once to the file."""
@@ -186,7 +297,7 @@ class Simulation:
                 # we're not using None, so append current state on every filemode
                 self._full_state.append(self._state)
 
-                if self._filemode == SimulationOutputMode.STREAM:
+                if self._filemode == SimulationOutputMode.STREAM and self._filemode != SimulationOutputFormatter.CSV:
                     self._stream()
                 elif self._filemode == SimulationOutputMode.CUSTOM_STREAM:
                     self._cstream()

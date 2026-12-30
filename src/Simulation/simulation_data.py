@@ -1,10 +1,7 @@
-from dataclasses import dataclass
-
 from Objects.object import Object
 from src.Entity.entity import Entity
 
 
-@dataclass
 class SimulationData:
     """Dataclass that describes data for a simulation."""
 
@@ -18,6 +15,14 @@ class SimulationData:
 
     # in what order do sprites with this layer render in
     renderLayers: dict[int, str]
+
+    def __init__(self, name: str, actors: list[Entity], objects: list[Object], ticks_per_second: int,
+                 renderLayers: dict[int, str]):
+        self.name = name
+        self.actors = actors
+        self.objects = objects
+        self.ticks_per_second = ticks_per_second
+        self.renderLayers = renderLayers
 
     def is_valid(self, state) -> bool:
         """Checks all layers, objects and actors referenced in a SimulationState. if the state references layers, actors or objects

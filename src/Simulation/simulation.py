@@ -6,8 +6,8 @@ from pathlib import Path
 from typing import Callable, Final
 
 from Objects.object import Object
-from Simulation.csv_saveable_entity_tick import CSVSaveableEntityTick
-from Simulation.csv_saveable_object_tick import CSVSaveableObjectTick
+from Simulation.csv_saveable_entity_tick import CSVSavableEntityTick
+from Simulation.csv_saveable_object_tick import CSVSavableObjectTick
 from Simulation.simulation_data import SimulationData
 from Simulation.simulation_output_formatter import SimulationOutputFormatter
 from Simulation.simulation_output_mode import SimulationOutputMode
@@ -45,14 +45,14 @@ class Simulation:
     _object_csv_header_row: Final[list[str]] = ["ID", "Tick", "Layer", "Active",
                                                 "Priority", "Position X", "Position Y"]
 
-    _entity_csv_header_row: Final[list[str]] = ["ID", "Tick", "Layer", "Active", "Alive",
-                                                "Injection Variables", "Age", "Position X", "Position Y"]
+    _entity_csv_header_row: Final[list[str]] = ["ID", "Tick", "Layer", "Active", "Alive", "Age", "Position X",
+                                                "Position Y"]
 
     # state, we'll save this in the simulation
     # the state DEFINES what the state of the simulation is
     _state: SimulationState
 
-    _full_state: list[SimulationState] = []
+    _full_state: list[SimulationState]
 
     # data, keep it loaded. the data is just DECLARING the objects available
     # in the simulation
@@ -111,6 +111,7 @@ class Simulation:
 
         # if we have no starting state, make a new simulation state from DATA.
         # otherwise, use the starting state
+        self._full_state = []
         if starting_state is None:
             self._set_state(SimulationState(self._ticks, self._data.actors, self._data.objects, self._data))
         else:
@@ -155,7 +156,7 @@ class Simulation:
             file.write(json.dumps(self._full_state))
 
     def _init_dump_csv_dirs(self) -> Path:
-        sdir = Path(
+        directory = Path(
             f"{
             self._output_directory
             }\\{
@@ -165,19 +166,19 @@ class Simulation:
             }"
         )
 
-        return sdir
+        return directory
 
     def _write_all_csv(self) -> None:
         """Writes ALL state to csv."""
 
         # init folder structure
-        sdir = self._init_dump_csv_dirs()
-        sobjs: str = f"{str(sdir)}\\Objects"
-        sents: str = f"{str(sdir)}\\Entities"
+        directory = self._init_dump_csv_dirs()
+        object_directory: str = f"{str(directory)}\\Objects"
+        entity_directory: str = f"{str(directory)}\\Entities"
 
-        os.mkdir(sdir)
-        os.mkdir(sobjs)
-        os.mkdir(sents)
+        os.mkdir(directory)
+        os.mkdir(object_directory)
+        os.mkdir(entity_directory)
 
         # this inverts the structure properly from:
 
@@ -185,7 +186,7 @@ class Simulation:
         #    State1
         #    	Tick:1
         #    	Objects:
-        #    		 Obj_fivsdjhfjhsd:
+        #    		 OBJ_A:
         #    			 stuff
         #    	Entities:
         #    		"MyEntity":
@@ -205,8 +206,8 @@ class Simulation:
 
         # the only issue is that this is EXTREMELY inefficient but it's fine
 
-        objects: dict[str, dict[int, CSVSaveableObjectTick]] = dict()
-        entities: dict[str, dict[int, CSVSaveableEntityTick]] = dict()
+        objects: dict[str, dict[int, CSVSavableObjectTick]] = dict()
+        entities: dict[str, dict[int, CSVSavableEntityTick]] = dict()
 
         # object/entity assembly
         # for every state we have stored
@@ -215,7 +216,7 @@ class Simulation:
             # for every object IN THAT STATE
             for obj in state.get_objects():
                 # initialize a new dictionary at the id of that object
-                # IF it's not already intialized, making a new dictionary here will
+                # IF it's not already initialized, making a new dictionary here will
                 # reset everything so be careful
                 if obj.get_id() not in objects.keys():
                     objects[
@@ -223,18 +224,18 @@ class Simulation:
                     ] = dict()
 
                 # then, at the id of that object, at the state whose
-                # tick is state.get_tick(), create a new saveable
+                # tick is state.get_tick(), create a new savable
                 # tick state from the object itself
                 objects[
                     obj.get_id()
                 ][
                     state.get_tick()
-                ] = CSVSaveableObjectTick(obj)
+                ] = CSVSavableObjectTick(obj)
 
             # for every entity IN THAT STATE
             for ent in state.get_actors():
                 # initialize a new dictionary at the id of that entity
-                # IF it's not already intialized, making a new dictionary here will
+                # IF it's not already initialized, making a new dictionary here will
                 # reset everything so be careful
                 if ent.get_id() not in entities.keys():
                     entities[
@@ -242,19 +243,19 @@ class Simulation:
                     ] = dict()
 
                 # then, at the id of that entity, at the state whose
-                # tick is state.get_tick(), create a new saveable
+                # tick is state.get_tick(), create a new savable
                 # tick state from the entity itself
                 entities[
                     ent.get_id()
                 ][
                     state.get_tick()
-                ] = CSVSaveableEntityTick(ent)
+                ] = CSVSavableEntityTick(ent)
 
         # saving all objects/ents
         # for each individual converted object
         for obj in objects:
             # initialize the directory and file for saving by ID
-            p = f"{sobjs}\\object_{obj}"
+            p = f"{object_directory}\\object_{obj}"
             os.mkdir(p)
 
             fpath: str = f"{p}\\object_{obj}.csv"
@@ -268,10 +269,11 @@ class Simulation:
             CSVHelper.write_row(
                 fpath,
                 self._object_csv_header_row +
-                [intColumnName for intColumnName in objs[0].get_int_env_vars()] +
-                [strColumnName for strColumnName in objs[0].get_string_env_vars()] +
-                [boolColumnName for boolColumnName in objs[0].get_bool_env_vars()] +
-                [floatColumnName for floatColumnName in objs[0].get_float_env_vars()]
+                [intColumnName for intColumnName in
+                 objs[0].get_int_env_vars().keys()] +  # .keys() gives us the name of the variable in the dictionary
+                [strColumnName for strColumnName in objs[0].get_string_env_vars().keys()] +
+                [boolColumnName for boolColumnName in objs[0].get_bool_env_vars().keys()] +
+                [floatColumnName for floatColumnName in objs[0].get_float_env_vars().keys()]
             )
 
             # write the actual ticks
@@ -279,10 +281,10 @@ class Simulation:
                 o = objs[tick]
                 CSVHelper.write_row(fpath, [o.get_id(), tick, o.get_layer(), o.get_active(),
                                             o.get_priority(), o.get_position().x,
-                                            o.get_position().y])
+                                            o.get_position().y] + o.int_vars_to_array_string() + o.str_vars_to_array_string() + o.bool_vars_to_array_string() + o.float_vars_to_array_string())
 
         for ent in entities:
-            p = f"{sents}\\entity_{ent}"
+            p = f"{entity_directory}\\entity_{ent}"
             os.mkdir(p)
 
             fpath: str = f"{p}\\object_{ent}.csv"
@@ -295,16 +297,18 @@ class Simulation:
             CSVHelper.write_row(
                 fpath,
                 self._entity_csv_header_row +
-                [intColumnName for intColumnName in ents[0].get_int_env_vars()] +
-                [strColumnName for strColumnName in ents[0].get_string_env_vars()] +
-                [boolColumnName for boolColumnName in ents[0].get_bool_env_vars()] +
-                [floatColumnName for floatColumnName in ents[0].get_float_env_vars()]
+                [intColumnName for intColumnName in
+                 ents[0].get_int_env_vars().keys()] +  # .keys() gives us the name of the variable in the dictionary
+                [strColumnName for strColumnName in ents[0].get_string_env_vars().keys()] +
+                [boolColumnName for boolColumnName in ents[0].get_bool_env_vars().keys()] +
+                [floatColumnName for floatColumnName in ents[0].get_float_env_vars().keys()]
             )
 
             for tick in ents:
                 e = ents[tick]
-                CSVHelper.write_row(fpath, [e.get_id(), tick, e.get_layer(), e.get_active(), e.get_age(),
-                                            e.get_position().x, e.get_position().y])
+                CSVHelper.write_row(fpath, [e.get_id(), tick, e.get_layer(), e.get_active(), e.alive(), e.get_age(),
+                                            e.get_position().x,
+                                            e.get_position().y] + e.int_vars_to_array_string() + e.str_vars_to_array_string() + e.bool_vars_to_array_string() + e.float_vars_to_array_string())
 
     def _cstream(self) -> None:
         """Allows the user to decide how to handle the current state data."""
@@ -312,7 +316,7 @@ class Simulation:
         if self._stream_custom_func is not None:
             self._stream_custom_func(self._state)
 
-    def _cdump(self) -> None:
+    def _custom_dump(self) -> None:
         """Gives the user the option of what to do at the end of the simulation during stop()."""
 
         if self._dump_custom_func is not None:
@@ -400,7 +404,7 @@ class Simulation:
         if self._filemode == SimulationOutputMode.DUMP:
             self._dump()
         elif self._filemode == SimulationOutputMode.CUSTOM_DUMP:
-            self._cdump()
+            self._custom_dump()
 
     def int_variables(self) -> dict[str, int]:
         return self._predefined_variables_int

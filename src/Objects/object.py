@@ -1,3 +1,4 @@
+import uuid
 from typing import Any
 
 from Graphics.sprite import Sprite
@@ -9,7 +10,7 @@ class Object:
 
     _id: str
     _layer: str
-    _sprite: Sprite
+    _sprite: Sprite | None
     _active: bool
 
     # objects also have env vars.
@@ -42,10 +43,23 @@ class Object:
                  env_vars_bool: dict[str, bool],
                  env_vars_float: dict[str, float], priority: int, start_position: Vector2,
                  sprite: Sprite | None = None, debug_name: str = "") -> None:
-        pass
+        self._id = str(uuid.uuid4())  # random UUID (looks like 'f50ec0b7-f960-400d-91f0-c42a6d44e3d0')
+        self._layer = layer
+        self._sprite = sprite
+        self._active = start_active
+
+        self._environment_variables_int = env_vars_int
+        self._environment_variables_str = env_vars_str
+        self._environment_variables_bool = env_vars_bool
+        self._environment_variables_float = env_vars_float
+
+        self._priority = priority
+        self._position = start_position
+
+        self._debug_name = debug_name
 
     def tick(self, world: list[Any]) -> None:
-        """Objects can tick, but because objects aren't overrided, this doesn't even actually really do anything besides a static update.
+        """Objects can tick, but because objects aren't override, this doesn't even actually really do anything besides a static update.
         Entities will perform meaningful behavior here, but Objects will still make use of listeners and actions."""
         if not self._active:
             return

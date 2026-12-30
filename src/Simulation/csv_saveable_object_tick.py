@@ -2,7 +2,7 @@ from Objects.object import Object
 from Utils.vector2 import Vector2
 
 
-class CSVSaveableObjectTick:
+class CSVSavableObjectTick:
     """The value portion of a CSV serializable Object state row. This is separate from the Tick partition because the tick portion is the dictionary key."""
     _id: str
     _layerName: str
@@ -24,6 +24,42 @@ class CSVSaveableObjectTick:
         self._environmentFloats = obj.get_float_env_vars_raw()
         self._priority = obj.get_priority()
         self._position = obj.get_position()
+
+    def int_vars_to_array_string(self) -> list[str]:
+        ls: list[str] = []
+
+        for key in self._environmentIntegers:
+            value = self._environmentIntegers[key]
+            ls.append(str(value))
+
+        return ls
+
+    def bool_vars_to_array_string(self) -> list[str]:
+        ls: list[str] = []
+
+        for key in self._environmentBools:
+            value = self._environmentBools[key]
+            ls.append(str(value))
+
+        return ls
+
+    def str_vars_to_array_string(self) -> list[str]:
+        ls: list[str] = []
+
+        for key in self._environmentStrings:
+            value = self._environmentStrings[key]
+            ls.append(value)
+
+        return ls
+
+    def float_vars_to_array_string(self) -> list[str]:
+        ls: list[str] = []
+
+        for key in self._environmentFloats:
+            value = self._environmentFloats[key]
+            ls.append(str(value))
+
+        return ls
 
     def get_id(self) -> str:
         return self._id

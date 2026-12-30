@@ -29,44 +29,58 @@ class Simulation:
     def str_simulation_root_folder_name_generator(day: int, month: int, year: int, hour: int, minute: int) -> str:
         return f"Simulation_{day}_{month}_{year}_{hour}_{minute}"
 
+    def _await_tick_time_ms(self) -> float:
+        """Calculates the delay between ticks given the ticks per second."""
+
+        # 240 TPS
+        # 1000 ms in one second
+        # 1000 / 240 = Tick Delay
+        # time.sleep uses seconds
+        # so Tick Delay / 1000
+        # gives us tick delay in seconds
+        s = (1000 / self._data.ticks_per_second) / 1000
+
+        return s
+
     _object_csv_header_row: Final[list[str]] = ["ID", "Tick", "Layer", "Active",
-                                                "Integer Environment Variables", "Boolean Environment Variables",
-                                                "String Environment Variables", "Float Environment Variables",
                                                 "Priority", "Position X", "Position Y"]
 
     _entity_csv_header_row: Final[list[str]] = ["ID", "Tick", "Layer", "Active", "Alive",
-                                                "Integer Environment Variables", "Boolean Environment Variables",
-                                                "String Environment Variables", "Float Environment Variables",
                                                 "Injection Variables", "Age", "Position X", "Position Y"]
 
     # state, we'll save this in the simulation
     # the state DEFINES what the state of the simulation is
     _state: SimulationState
+
+    _full_state: list[SimulationState] = []
+
     # data, keep it loaded. the data is just DECLARING the objects available
     # in the simulation
     _data: SimulationData
 
-    # stream over time if the user desires
     _do_output_file: bool
     _file: str
     _filemode: SimulationOutputMode
     _file_output_format: SimulationOutputFormatter
-    _full_state: list[SimulationState] = []
-    _delete_old_state: bool
-    _max_old_states: int
     _stream_custom_func: Callable[[SimulationState], None] | None
     _dump_custom_func: Callable[[list[SimulationState]], None] | None
     _output_directory: str
 
     # actors in the world that are instantiated
     _actors: list[Entity]
+
     # world objects that are already instantiated
     _objects: list[Object]
+
     # track ticks
-    _ticks: int = 0
+    # we set to -1 because we naturally want ticks to be 0-index based,
+    # because it's the most programmatic first number, but remember that we increase the tick number BEFORE
+    # we set the state
+    _ticks: int = -1
 
     # control execution
     _paused: bool = False
+
     # track whether we're actively running or not
     _running: bool = False
 
@@ -84,11 +98,7 @@ class Simulation:
             should_output_file: bool,
             output_mode: SimulationOutputMode | str,
             stream_format: SimulationOutputFormatter | str = SimulationOutputFormatter.CSV,
-            delete_old_states_when_streaming: bool = True,
-            max_old_states: int = 10,
             starting_state: SimulationState | None = None,
-            dump_function_setter: Callable[[list[SimulationState]], None] | None = None,
-            stream_function_setter: Callable[[SimulationState], None] | None = None,
             output_directory: str = "",
             json_filename: str = "data.json"
     ) \
@@ -96,7 +106,7 @@ class Simulation:
 
         """Simply creates the Simulation. Doesn't start it."""
 
-        # set our data
+        # set our data first
         self._data = sim_data
 
         # if we have no starting state, make a new simulation state from DATA.
@@ -109,58 +119,34 @@ class Simulation:
         self._do_output_file = should_output_file
         self._file_output_format = SimulationOutputFormatter(stream_format)
         self._filemode = SimulationOutputMode(output_mode)
-        self._delete_old_state = delete_old_states_when_streaming
-        self._max_old_states = max_old_states
-        self._stream_custom_func = stream_function_setter
-        self._dump_custom_func = dump_function_setter
         self._output_directory = output_directory
         self._file = json_filename
+
         self._actors = self._state.get_actors()
         self._objects = self._state.get_objects()
-
-        # if we are outputting, open the file once if it doesn't exist, THEN output it later
-        if self._do_output_file:
-            with open(self._file, "x") as _:
-                pass
 
         if not self._data.is_valid(self._state):
             raise SyntaxError(
                 f"Simulation Data: '{sim_data.name}' does not define certain layers, actors, or objects referenced in this Simulation State.")
 
-        if self._max_old_states <= 0:
-            raise ValueError(f"Simulation Data: '{sim_data.name}': max_old_states must be greater than 0")
+        if self._do_output_file:
+            if (self._output_directory is not None) or (self._output_directory != ""):
+                directory = Path(self._output_directory)
+                try:
+                    directory.mkdir()
+                    print("Directory created successfully.")
 
-        if (self._output_directory is not None) or (self._output_directory != ""):
-            directory = Path(self._output_directory)
-            try:
-                directory.mkdir()
-                print("Directory created successfully.")
+                except FileExistsError:
+                    raise FileExistsError("The specified path already exists.")
 
-            except FileExistsError:
-                print("The specified path already exists.")
+                except FileNotFoundError:
+                    raise FileNotFoundError("The parent directory does not exist.")
 
-            except FileNotFoundError:
-                print("The parent directory does not exist.")
+                except PermissionError:
+                    raise PermissionError("Permission denied.")
 
-            except PermissionError:
-                print("Permission denied.")
-
-            except OSError as error:
-                print("Directory creation failed:", error)
-
-    def _begin_write_any(self) -> None:
-        """Begins any partial file writing by adding necessary filler."""
-
-        if self._file_output_format == SimulationOutputFormatter.JSON:
-            with open(self._file, "a") as file:
-                file.write("{\n\"data\":[")
-
-    def _finish_write_any(self) -> None:
-        """Finishes any partial file writing by adding finishing touches if the file format requires it for validity."""
-
-        if self._file_output_format == SimulationOutputFormatter.JSON:
-            with open(self._file, "a") as file:
-                file.write("]}")
+                except OSError as error:
+                    raise OSError("Directory creation failed:", error)
 
     def _write_all_json(self) -> None:
         """Writes ALL state to json."""
@@ -168,9 +154,7 @@ class Simulation:
         with open(self._file, "a") as file:
             file.write(json.dumps(self._full_state))
 
-    def _write_all_csv(self) -> None:
-        """Writes ALL state to csv."""
-
+    def _init_dump_csv_dirs(self) -> Path:
         sdir = Path(
             f"{
             self._output_directory
@@ -181,8 +165,17 @@ class Simulation:
             }"
         )
 
+        return sdir
+
+    def _write_all_csv(self) -> None:
+        """Writes ALL state to csv."""
+
+        # init folder structure
+        sdir = self._init_dump_csv_dirs()
         sobjs: str = f"{str(sdir)}\\Objects"
         sents: str = f"{str(sdir)}\\Entities"
+
+        os.mkdir(sdir)
         os.mkdir(sobjs)
         os.mkdir(sents)
 
@@ -210,102 +203,120 @@ class Simulation:
         # 	}
         # }
 
-        # the only issue is that this is EXTREMELY inefficient and i don't feel like
-        # actually learning normal DSA so umm yeah it's just going to take 10 hours to finish 👍
+        # the only issue is that this is EXTREMELY inefficient but it's fine
+
         objects: dict[str, dict[int, CSVSaveableObjectTick]] = dict()
         entities: dict[str, dict[int, CSVSaveableEntityTick]] = dict()
+
+        # object/entity assembly
+        # for every state we have stored
         for state in self._full_state:
+
+            # for every object IN THAT STATE
             for obj in state.get_objects():
-                objects[obj.get_id()][state.get_tick()] = CSVSaveableObjectTick(obj)
+                # initialize a new dictionary at the id of that object
+                # IF it's not already intialized, making a new dictionary here will
+                # reset everything so be careful
+                if obj.get_id() not in objects.keys():
+                    objects[
+                        obj.get_id()
+                    ] = dict()
+
+                # then, at the id of that object, at the state whose
+                # tick is state.get_tick(), create a new saveable
+                # tick state from the object itself
+                objects[
+                    obj.get_id()
+                ][
+                    state.get_tick()
+                ] = CSVSaveableObjectTick(obj)
+
+            # for every entity IN THAT STATE
             for ent in state.get_actors():
-                entities[ent.get_id()][state.get_tick()] = CSVSaveableEntityTick(ent)
+                # initialize a new dictionary at the id of that entity
+                # IF it's not already intialized, making a new dictionary here will
+                # reset everything so be careful
+                if ent.get_id() not in entities.keys():
+                    entities[
+                        ent.get_id()
+                    ] = dict()
 
-        # now we have our objects
-        # we can go through each of them and save
+                # then, at the id of that entity, at the state whose
+                # tick is state.get_tick(), create a new saveable
+                # tick state from the entity itself
+                entities[
+                    ent.get_id()
+                ][
+                    state.get_tick()
+                ] = CSVSaveableEntityTick(ent)
 
+        # saving all objects/ents
+        # for each individual converted object
         for obj in objects:
+            # initialize the directory and file for saving by ID
             p = f"{sobjs}\\object_{obj}"
             os.mkdir(p)
+
             fpath: str = f"{p}\\object_{obj}.csv"
             with open(fpath, "x") as _:
                 pass
 
+            # = this object's converted map of ticks and states
             objs = objects[obj]
-            CSVHelper.write_row(fpath, self._object_csv_header_row + [intColumnName for intColumnName in
-                                                                      objs[0].get_int_env_vars()] + [strColumnName for
-                                                                                                     strColumnName in
-                                                                                                     objs[
-                                                                                                         0].get_string_env_vars()] + [
-                                    boolColumnName for boolColumnName in objs[0].get_bool_env_vars()] + [floatColumnName
-                                                                                                         for
-                                                                                                         floatColumnName
-                                                                                                         in objs[
-                                                                                                             0].get_float_env_vars()])
 
+            # write the header of CSV file
+            CSVHelper.write_row(
+                fpath,
+                self._object_csv_header_row +
+                [intColumnName for intColumnName in objs[0].get_int_env_vars()] +
+                [strColumnName for strColumnName in objs[0].get_string_env_vars()] +
+                [boolColumnName for boolColumnName in objs[0].get_bool_env_vars()] +
+                [floatColumnName for floatColumnName in objs[0].get_float_env_vars()]
+            )
+
+            # write the actual ticks
             for tick in objs:
                 o = objs[tick]
                 CSVHelper.write_row(fpath, [o.get_id(), tick, o.get_layer(), o.get_active(),
-                                            o.get_int_env_vars(), o.get_bool_env_vars(), o.get_string_env_vars(),
-                                            o.get_float_env_vars(), o.get_priority(), o.get_position().x,
+                                            o.get_priority(), o.get_position().x,
                                             o.get_position().y])
 
         for ent in entities:
-            p = f"{sents}\\object_{ent}"
+            p = f"{sents}\\entity_{ent}"
             os.mkdir(p)
+
             fpath: str = f"{p}\\object_{ent}.csv"
             with open(fpath, "x") as _:
                 pass
 
             ents = entities[ent]
-            CSVHelper.write_row(fpath, self._entity_csv_header_row + [intColumnName for intColumnName in
-                                                                      ents[0].get_int_env_vars()] + [strColumnName for
-                                                                                                     strColumnName in
-                                                                                                     ents[
-                                                                                                         0].get_string_env_vars()] + [
-                                    boolColumnName for boolColumnName in ents[0].get_bool_env_vars()] + [floatColumnName
-                                                                                                         for
-                                                                                                         floatColumnName
-                                                                                                         in ents[
-                                                                                                             0].get_float_env_vars()] + [
-                                    injectionVar
-                                    for
-                                    injectionVar
-                                    in ents[
-                    0].get_injection_vars()])
+
+            # first row/header + vars
+            CSVHelper.write_row(
+                fpath,
+                self._entity_csv_header_row +
+                [intColumnName for intColumnName in ents[0].get_int_env_vars()] +
+                [strColumnName for strColumnName in ents[0].get_string_env_vars()] +
+                [boolColumnName for boolColumnName in ents[0].get_bool_env_vars()] +
+                [floatColumnName for floatColumnName in ents[0].get_float_env_vars()]
+            )
 
             for tick in ents:
                 e = ents[tick]
                 CSVHelper.write_row(fpath, [e.get_id(), tick, e.get_layer(), e.get_active(), e.get_age(),
                                             e.get_position().x, e.get_position().y])
 
-    def _write_partial_json(self) -> None:
-        """Appends the current state to json."""
-
-    def _invoke_custom_dump_function(self) -> None:
-        if self._dump_custom_func is not None:
-            self._dump_custom_func(self._full_state)
-
-    def _invoke_custom_stream_function(self) -> None:
-        if self._stream_custom_func is not None:
-            self._stream_custom_func(self._state)
-
     def _cstream(self) -> None:
         """Allows the user to decide how to handle the current state data."""
 
-        self._invoke_custom_stream_function()
+        if self._stream_custom_func is not None:
+            self._stream_custom_func(self._state)
 
     def _cdump(self) -> None:
         """Gives the user the option of what to do at the end of the simulation during stop()."""
 
-        self._invoke_custom_dump_function()
-
-    def _stream(self) -> None:
-        """Streams a small chunk of data to file, then deletes the old data."""
-
-        if self._file_output_format == SimulationOutputFormatter.JSON:
-            self._write_partial_json()
-        else:
-            print("Streaming is only supported by JSON formatting at the moment.")
+        if self._dump_custom_func is not None:
+            self._dump_custom_func(self._full_state)
 
     def _dump(self) -> None:
         """Dumps all data at once to the file."""
@@ -324,25 +335,12 @@ class Simulation:
                 # we're not using None, so append current state on every filemode
                 self._full_state.append(self._state)
 
-                if self._filemode == SimulationOutputMode.STREAM and self._filemode != SimulationOutputFormatter.CSV:
-                    self._stream()
-                elif self._filemode == SimulationOutputMode.CUSTOM_STREAM:
+                if self._filemode == SimulationOutputMode.CUSTOM_STREAM:
                     self._cstream()
 
                 # dump variants are handled automatically at stop().
         else:
             return
-
-    def _await_tick_time_ms(self) -> int:
-        """Calculates the delay between ticks given the ticks per second."""
-
-        # 240 TPS
-        # 1000 ms in one second
-        # 1000 / 240 = Tick Delay
-        # time.sleep uses seconds
-        # so Tick Delay / 1000
-        # gives us tick delay in seconds
-        return round((1000 / self._data.ticks_per_second) / 1000)
 
     def _tick(self) -> None:
         """Ticks the simulation."""
@@ -368,7 +366,6 @@ class Simulation:
         """Runs the simulation."""
 
         self._running = True
-        self._begin_write_any()
 
     def pause(self) -> None:
         """Pauses the simulation's updates. All update calls will be discarded."""
@@ -404,8 +401,6 @@ class Simulation:
             self._dump()
         elif self._filemode == SimulationOutputMode.CUSTOM_DUMP:
             self._cdump()
-
-        self._finish_write_any()
 
     def int_variables(self) -> dict[str, int]:
         return self._predefined_variables_int

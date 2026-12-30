@@ -34,26 +34,29 @@ class CSVSaveableEntityTick:
     def get_id(self) -> str:
         return self._id
 
+    def get_name(self) -> str:
+        return self._name
+
     def get_layer(self) -> str:
         return self._layerName
 
     def get_active(self) -> bool:
         return self._active
 
-    def get_int_env_vars(self) -> list[int]:
-        return [v for v in self._environmentIntegers.values()]
+    def get_int_env_vars(self) -> dict[str, int]:
+        return self._environmentIntegers
 
-    def get_string_env_vars(self) -> list[str]:
-        return [v for v in self._environmentStrings.values()]
+    def get_string_env_vars(self) -> dict[str, str]:
+        return self._environmentStrings
 
-    def get_bool_env_vars(self) -> list[bool]:
-        return [v for v in self._environmentBools.values()]
+    def get_bool_env_vars(self) -> dict[str, bool]:
+        return self._environmentBools
 
-    def get_float_env_vars(self) -> list[float]:
-        return [v for v in self._environmentFloats.values()]
+    def get_float_env_vars(self) -> dict[str, float]:
+        return self._environmentFloats
 
-    def get_injection_vars(self) -> list[object]:
-        return [v for v in self._injectionVars.values()]
+    def get_injection_vars(self) -> dict[str, object]:
+        return self._injectionVars
 
     def get_position(self) -> Vector2:
         return self._position

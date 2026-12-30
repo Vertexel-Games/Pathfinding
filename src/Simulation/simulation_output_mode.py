@@ -3,8 +3,6 @@ from enum import unique, auto, StrEnum
 
 @unique
 class SimulationOutputMode(StrEnum):
-    STREAM = auto()
-    """stream the file contents over time, deleting the last n Simulation States. this saves memory but is volatile."""
 
     DUMP = auto()
     """Do not stream the file, save all Simulation States in local memory, and automatically dump them."""

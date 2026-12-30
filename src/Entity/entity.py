@@ -1,3 +1,4 @@
+import uuid
 from abc import ABC
 from typing import Any
 
@@ -10,8 +11,8 @@ class Entity(ABC):
 
     _id: str
     _name: str
-    _active: bool = True
-    _alive: bool = False
+    _active: bool
+    _alive: bool
     _age: int
 
     _position: Vector2
@@ -27,12 +28,26 @@ class Entity(ABC):
 
     _layerName: str
 
-    _sprite: Sprite
+    _sprite: Sprite | None = None
 
-    def __init__(self, name: str):
+    def __init__(self, name: str, startActive: bool, startAlive: bool, startPosition: Vector2,
+                 inj_vars: dict[str, object],
+                 env_vars_int: dict[str, int], env_vars_str: dict[str, str], env_vars_bool: dict[str, bool],
+                 env_vars_float: dict[str, float], layer: str, sprite: Sprite | None = None) -> None:
         # all entities are active by default
-        self._active = True
         self._name = name
+        self._id = str(uuid.uuid4())  # random UUID (looks like 'f50ec0b7-f960-400d-91f0-c42a6d44e3d0')
+        self._active = startActive
+        self._alive = startAlive
+        self._age = 0
+        self._position = startPosition
+        self._injection_variables = inj_vars
+        self._environment_variables_int = env_vars_int
+        self._environment_variables_str = env_vars_str
+        self._environment_variables_bool = env_vars_bool
+        self._environment_variables_float = env_vars_float
+        self._layerName = layer
+        self._sprite = sprite
 
     # i dont' want to use Any if i don't have to, but child Entities should be able to import
     # SimulationState

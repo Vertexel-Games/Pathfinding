@@ -36,6 +36,14 @@ class Object:
     _priority: int
     _position: Vector2
 
+    _debug_name: str
+
+    def __init__(self, layer: str, start_active: bool, env_vars_int: dict[str, int], env_vars_str: dict[str, str],
+                 env_vars_bool: dict[str, bool],
+                 env_vars_float: dict[str, float], priority: int, start_position: Vector2,
+                 sprite: Sprite | None = None, debug_name: str = "") -> None:
+        pass
+
     def tick(self, world: list[Any]) -> None:
         """Objects can tick, but because objects aren't overrided, this doesn't even actually really do anything besides a static update.
         Entities will perform meaningful behavior here, but Objects will still make use of listeners and actions."""

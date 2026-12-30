@@ -48,10 +48,10 @@ class Object:
         self._sprite = sprite
         self._active = start_active
 
-        self._environment_variables_int = env_vars_int
-        self._environment_variables_str = env_vars_str
-        self._environment_variables_bool = env_vars_bool
-        self._environment_variables_float = env_vars_float
+        self._environment_variables_int = env_vars_int.copy()
+        self._environment_variables_str = env_vars_str.copy()
+        self._environment_variables_bool = env_vars_bool.copy()
+        self._environment_variables_float = env_vars_float.copy()
 
         self._priority = priority
         self._position = start_position
@@ -102,3 +102,9 @@ class Object:
 
     def get_position(self) -> Vector2:
         return self._position
+
+    def get_debug_name(self) -> str:
+        return self._debug_name
+
+    def get_sprite(self) -> Sprite | None:
+        return self._sprite

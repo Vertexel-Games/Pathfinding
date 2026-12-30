@@ -41,11 +41,11 @@ class Entity(ABC):
         self._alive = startAlive
         self._age = 0
         self._position = startPosition
-        self._injection_variables = inj_vars
-        self._environment_variables_int = env_vars_int
-        self._environment_variables_str = env_vars_str
-        self._environment_variables_bool = env_vars_bool
-        self._environment_variables_float = env_vars_float
+        self._injection_variables = inj_vars.copy()
+        self._environment_variables_int = env_vars_int.copy()
+        self._environment_variables_str = env_vars_str.copy()
+        self._environment_variables_bool = env_vars_bool.copy()
+        self._environment_variables_float = env_vars_float.copy()
         self._layerName = layer
         self._sprite = sprite
 
@@ -55,6 +55,8 @@ class Entity(ABC):
         """Causes this Entity to tick. Child entities should update here. Only Entities that are Active can tick(), make sure to use super()"""
         if not self._active:
             return
+
+        self._age += 1
 
     def render(self) -> None:
         """Child Entities should render here. Make sure to use super()"""
@@ -91,7 +93,10 @@ class Entity(ABC):
         return [v for v in self._environment_variables_bool.values()]
 
     def get_float_env_vars(self) -> list[float]:
-        return [v for v in self._environment_variables_float.values()]
+        ls: list[float] = []
+        for i in self._environment_variables_float:
+            ls.append(self._environment_variables_float[i])
+        return ls
 
     def get_injection_vars(self) -> list[object]:
         return [v for v in self._injection_variables.values()]
@@ -119,3 +124,6 @@ class Entity(ABC):
 
     def alive(self) -> bool:
         return self._alive
+
+    def get_sprite(self) -> Sprite | None:
+        return self._sprite

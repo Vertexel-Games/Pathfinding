@@ -1,4 +1,4 @@
-from Entity.entity import Entity
+from Entity.entity_snapshot import EntitySnapshot
 from Utils.vector2 import Vector2
 
 
@@ -17,7 +17,7 @@ class CSVSavableEntityTick:
     _age: int
     _position: Vector2
 
-    def __init__(self, entity: Entity):
+    def __init__(self, entity: EntitySnapshot):
         self._id = entity.get_id()
         self._name = entity.get_name()
         self._layerName = entity.get_layer()

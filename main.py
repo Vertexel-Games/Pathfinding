@@ -29,8 +29,10 @@ def print_state(state: SimulationState) -> None:
     print(state.get_tick())
 
 
+r = random.uniform(0, 100000)
+print(r)
 s = Simulation(sim_data, True, SimulationOutputMode.DUMP, SimulationOutputFormatter.CSV, None,
-               f"Simulation/Sim{random.randint(0, 10000)}", "data.json")
+               f"Simulation/Sim{r}", "data.json")
 
 s.run()
 

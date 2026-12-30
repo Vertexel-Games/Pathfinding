@@ -31,7 +31,7 @@ class SimulationData:
 
         if isinstance(state, SimulationState):
 
-            acts = state.get_actors()
+            acts = state.get_mutable_actors()
 
             for actor in acts:
 

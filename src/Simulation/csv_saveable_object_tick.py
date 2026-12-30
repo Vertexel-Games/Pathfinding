@@ -1,4 +1,4 @@
-from Objects.object import Object
+from Objects.object_snapshot import ObjectSnapshot
 from Utils.vector2 import Vector2
 
 
@@ -14,7 +14,7 @@ class CSVSavableObjectTick:
     _priority: int
     _position: Vector2
 
-    def __init__(self, obj: Object):
+    def __init__(self, obj: ObjectSnapshot):
         self._id = obj.get_id()
         self._layerName = obj.get_layer()
         self._active = obj.get_active()

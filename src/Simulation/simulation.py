@@ -123,8 +123,9 @@ class Simulation:
         self._output_directory = output_directory
         self._file = json_filename
 
-        self._actors = self._state.get_actors()
-        self._objects = self._state.get_objects()
+        # set our own personal copy of actors/objects to the MUTABLE ones
+        self._actors = self._state.get_mutable_actors()
+        self._objects = self._state.get_mutable_objects()
 
         if not self._data.is_valid(self._state):
             raise SyntaxError(
@@ -152,7 +153,7 @@ class Simulation:
     def _write_all_json(self) -> None:
         """Writes ALL state to json."""
 
-        with open(self._file, "a") as file:
+        with open(self._output_directory + "\\" + self._file, "a") as file:
             file.write(json.dumps(self._full_state))
 
     def _init_dump_csv_dirs(self) -> Path:
@@ -167,6 +168,56 @@ class Simulation:
         )
 
         return directory
+
+    def object_entity_assembly(self, entities: dict[str, dict[int, CSVSavableEntityTick]],
+                               objects: dict[str, dict[int, CSVSavableObjectTick]]):
+        # python lists are reference types,
+        # in fact, everything in python is a reference type,
+        # so these lists will get modified properly
+
+        # object/entity assembly
+        # for every state we have stored
+        for state in self._full_state:
+
+            # for every FROZEN object IN THAT STATE
+            for obj in state.get_frozen_objects():
+                # initialize a new dictionary at the id of that object
+                # IF it's not already initialized, making a new dictionary here will
+                # reset everything so be careful
+                if obj.get_id() not in objects.keys():
+                    objects[
+                        obj.get_id()
+                    ] = dict()
+
+                # then, at the id of that object, at the state whose
+                # tick is state.get_tick(), create a new savable
+                # tick state from the object itself
+                objects[
+                    obj.get_id()
+                ][
+                    state.get_tick()
+                ] = CSVSavableObjectTick(obj)
+
+            # for every FROZEN entity IN THAT STATE
+            for ent in state.get_frozen_actors():
+
+                # initialize a new dictionary at the id of that entity
+                # IF it's not already initialized, making a new dictionary here will
+                # reset everything so be careful
+                if ent.get_id() not in entities.keys():
+                    entities[
+                        ent.get_id()
+                    ] = dict()
+
+                # then, at the id of that entity, at the state whose
+                # tick is state.get_tick(), create a new savable
+                # tick state from the entity itself
+                csv_savable = CSVSavableEntityTick(ent)
+                entities[
+                    ent.get_id()
+                ][
+                    state.get_tick()
+                ] = csv_savable
 
     def _write_all_csv(self) -> None:
         """Writes ALL state to csv."""
@@ -204,52 +255,10 @@ class Simulation:
         # 	}
         # }
 
-        # the only issue is that this is EXTREMELY inefficient but it's fine
-
         objects: dict[str, dict[int, CSVSavableObjectTick]] = dict()
         entities: dict[str, dict[int, CSVSavableEntityTick]] = dict()
 
-        # object/entity assembly
-        # for every state we have stored
-        for state in self._full_state:
-
-            # for every object IN THAT STATE
-            for obj in state.get_objects():
-                # initialize a new dictionary at the id of that object
-                # IF it's not already initialized, making a new dictionary here will
-                # reset everything so be careful
-                if obj.get_id() not in objects.keys():
-                    objects[
-                        obj.get_id()
-                    ] = dict()
-
-                # then, at the id of that object, at the state whose
-                # tick is state.get_tick(), create a new savable
-                # tick state from the object itself
-                objects[
-                    obj.get_id()
-                ][
-                    state.get_tick()
-                ] = CSVSavableObjectTick(obj)
-
-            # for every entity IN THAT STATE
-            for ent in state.get_actors():
-                # initialize a new dictionary at the id of that entity
-                # IF it's not already initialized, making a new dictionary here will
-                # reset everything so be careful
-                if ent.get_id() not in entities.keys():
-                    entities[
-                        ent.get_id()
-                    ] = dict()
-
-                # then, at the id of that entity, at the state whose
-                # tick is state.get_tick(), create a new savable
-                # tick state from the entity itself
-                entities[
-                    ent.get_id()
-                ][
-                    state.get_tick()
-                ] = CSVSavableEntityTick(ent)
+        self.object_entity_assembly(entities, objects)
 
         # saving all objects/ents
         # for each individual converted object
@@ -283,32 +292,34 @@ class Simulation:
                                             o.get_priority(), o.get_position().x,
                                             o.get_position().y] + o.int_vars_to_array_string() + o.str_vars_to_array_string() + o.bool_vars_to_array_string() + o.float_vars_to_array_string())
 
-        for ent in entities:
-            p = f"{entity_directory}\\entity_{ent}"
+        for entity_id in entities:
+            p = f"{entity_directory}\\entity_{entity_id}"
             os.mkdir(p)
 
-            fpath: str = f"{p}\\object_{ent}.csv"
+            fpath: str = f"{p}\\entity_{entities[entity_id][0].get_name()}.csv"
             with open(fpath, "x") as _:
                 pass
 
-            ents = entities[ent]
+            entity_tick_row = entities[entity_id]
 
             # first row/header + vars
             CSVHelper.write_row(
                 fpath,
                 self._entity_csv_header_row +
                 [intColumnName for intColumnName in
-                 ents[0].get_int_env_vars().keys()] +  # .keys() gives us the name of the variable in the dictionary
-                [strColumnName for strColumnName in ents[0].get_string_env_vars().keys()] +
-                [boolColumnName for boolColumnName in ents[0].get_bool_env_vars().keys()] +
-                [floatColumnName for floatColumnName in ents[0].get_float_env_vars().keys()]
+                 entity_tick_row[
+                     0].get_int_env_vars().keys()] +  # .keys() gives us the name of the variable in the dictionary
+                [strColumnName for strColumnName in entity_tick_row[0].get_string_env_vars().keys()] +
+                [boolColumnName for boolColumnName in entity_tick_row[0].get_bool_env_vars().keys()] +
+                [floatColumnName for floatColumnName in entity_tick_row[0].get_float_env_vars().keys()]
             )
 
-            for tick in ents:
-                e = ents[tick]
-                CSVHelper.write_row(fpath, [e.get_id(), tick, e.get_layer(), e.get_active(), e.alive(), e.get_age(),
-                                            e.get_position().x,
-                                            e.get_position().y] + e.int_vars_to_array_string() + e.str_vars_to_array_string() + e.bool_vars_to_array_string() + e.float_vars_to_array_string())
+            for tick in entity_tick_row:
+                row = entity_tick_row[tick]
+                CSVHelper.write_row(fpath,
+                                    [row.get_id(), tick, row.get_layer(), row.get_active(), row.alive(), row.get_age(),
+                                     row.get_position().x,
+                                     row.get_position().y] + row.int_vars_to_array_string() + row.str_vars_to_array_string() + row.bool_vars_to_array_string() + row.float_vars_to_array_string())
 
     def _cstream(self) -> None:
         """Allows the user to decide how to handle the current state data."""
@@ -334,10 +345,11 @@ class Simulation:
         if self._do_output_file:
             if self._filemode == SimulationOutputMode.NONE:
                 # none, so don't even save simulations to memory. Note that actors will be affected by this mode.
+                self._full_state = []
                 return
             else:
                 # we're not using None, so append current state on every filemode
-                self._full_state.append(self._state)
+                # set_state already appends state
 
                 if self._filemode == SimulationOutputMode.CUSTOM_STREAM:
                     self._cstream()
@@ -392,7 +404,9 @@ class Simulation:
                 self._update_world()
 
                 # update SimulationState after all updates
+                # this will make SNAPSHOTS of entities/objects
                 sim: SimulationState = SimulationState(self._ticks, self._actors, self._objects)
+
                 self._set_state(sim)
 
                 self._out()
